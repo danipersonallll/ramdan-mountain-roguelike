@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When the Mountain Calls — ASCII Roguelike</title>
+<meta name="description" content="Cross a seeded nine-region mountain pass as one @ adventurer: one quest, one true clue, gear that gates the danger, and a pass that changes behind you.">
+<style>
+  :root{
+    --bg:#0a0f16; --panel:#121c2a; --panel2:#0e1622; --ink:#f0ead6; --muted:#a7b4c6;
+    --amber:#ffc44d; --teal:#4fd1c5; --rose:#ff7a90; --green:#7ee787; --violet:#c4b5fd;
+    --line:#2a3c55; --red:#ff5d5d;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:radial-gradient(900px 420px at 50% -120px,rgba(79,209,197,.13),transparent 60%),linear-gradient(180deg,#101a29,#0a0f16 55%);
+    color:var(--ink);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;padding:10px 14px 12px}
+  .wrap{max-width:1140px;margin:0 auto}
+  header{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin:0 2px 8px}
+  h1{font-family:Georgia,"Times New Roman",serif;font-size:30px;margin:0;color:#f7efdb}
+  h1 .peak{color:var(--amber)}
+  .tag{color:var(--muted);font-size:14px;text-align:right}
+  .tag b{color:var(--amber)}
+  main{display:grid;grid-template-columns:minmax(0,1fr) 392px;gap:14px;align-items:start}
+  .card{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:14px;
+    box-shadow:0 16px 44px rgba(0,0,0,.45);padding:10px 12px}
+  #progress{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:16px;font-weight:700;letter-spacing:.06em;
+    text-align:center;padding:2px 0 9px;color:var(--muted);white-space:nowrap}
+  #progress .cur{background:var(--amber);color:#1a1206;border-radius:5px;padding:1px 6px}
+  #progress .done{color:var(--green)} #progress .goal{color:var(--violet)}
+  #mapwrap{position:relative}
+  #map{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+    font-size:19px;line-height:1.06;letter-spacing:.14em;white-space:pre;text-align:center;margin:0;user-select:none}
+  .c-wall{color:#5b7292}.c-tree{color:#3f9e63}.c-path{color:#8a7a5c}.c-floor{color:#46586e}
+  .c-player{color:#fff;background:#b45309;border-radius:3px;font-weight:800}
+  .c-enemy{color:var(--rose);font-weight:800}.c-beast{color:#ff3b6b;font-weight:800;background:#3b0f22;border-radius:3px}
+  .c-gear{color:var(--amber);font-weight:800}.c-item{color:var(--teal);font-weight:700}
+  .c-exit{color:var(--green);font-weight:800}.c-home{color:#fff;background:#166534;border-radius:3px;font-weight:800}
+  .c-hazard{color:#38bdf8;font-weight:800}.c-ice{color:#bae6fd;font-weight:800}.c-dark{color:#a78bfa;font-weight:800}
+  .c-quest{color:var(--violet);font-weight:800;background:#2a1b4d;border-radius:3px}
+  .c-rubble{color:#f59e0b;font-weight:800}.c-flood{color:#22d3ee;font-weight:800}
+  #banner{display:none;margin-top:10px;border:1px solid var(--amber);background:#2a1f08;color:#ffe1a1;
+    border-radius:10px;padding:9px 12px;font-size:16px;font-weight:650;text-align:center}
+  #log{margin-top:8px;font-size:14.5px;line-height:1.4;color:var(--muted);min-height:60px}
+  #log div:first-child{color:var(--ink);font-weight:650}
+  .panel h2{margin:0 0 8px;font-size:13px;letter-spacing:.22em;color:var(--teal);text-transform:uppercase}
+  .kv{display:flex;justify-content:space-between;gap:10px;font-size:16px;padding:3px 0;border-bottom:1px dashed #22344d}
+  .kv span:first-child{color:var(--muted)} .kv b{text-align:right}
+  .quest{font-size:17px;font-weight:750;color:#ffe1a1;margin:9px 0 3px}
+  .clue{font-size:15.5px;line-height:1.45;color:var(--ink);background:#16263c;border-left:4px solid var(--violet);
+    border-radius:6px;padding:8px 10px;margin:6px 0 10px}
+  .gear{font-size:15px;line-height:1.42}
+  .gear .have{color:var(--green);font-weight:700}.gear .miss{color:#7186a0}
+  .hpbar{height:14px;background:#26344a;border-radius:7px;overflow:hidden;margin:4px 0 8px}
+  .hpfill{height:100%;background:linear-gradient(90deg,#22c55e,#a3e635)}
+  #encounter{display:none;margin-top:8px;border:2px solid var(--rose);background:#2b1220;border-radius:11px;padding:10px 12px}
+  #encounter h3{margin:0 0 6px;color:#ffb3c1;font-size:16px;letter-spacing:.04em}
+  #encounter ol{margin:0;padding-left:22px;font-size:14.5px;line-height:1.42}
+  #encounter b.key{background:var(--rose);color:#2b0a12;border-radius:4px;padding:0 6px}
+  .legend{margin-top:8px;font-size:12.5px;line-height:1.5;color:var(--muted);
+    font-family:ui-monospace,Menlo,Consolas,monospace}
+  .controls{margin-top:7px;font-size:13px;color:var(--muted);line-height:1.55}
+  .controls b{color:var(--ink);background:#22344d;border-radius:4px;padding:0 5px}
+  .credits{margin-top:7px;padding-top:7px;border-top:1px solid var(--line);font-size:13.5px;color:var(--muted)}
+  #overlay{display:none;position:absolute;inset:0;background:rgba(6,10,16,.88);border-radius:10px;
+    align-items:center;justify-content:center;text-align:center;padding:24px}
+  #overlay .box{max-width:520px}
+  #overlay h2{font-family:Georgia,serif;font-size:40px;margin:0 0 8px;color:var(--amber)}
+  #overlay p{font-size:17px;line-height:1.55;color:var(--ink);margin:6px 0}
+  #overlay .stats{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px;color:var(--teal);line-height:1.7}
+  @media(max-width:900px){main{grid-template-columns:1fr}#map{font-size:15px}header{flex-direction:column}.tag{text-align:left}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>When the <span class="peak">Mountain</span> Calls</h1>
+    <div class="tag">Nine regions. One <b>@</b>. One quest.<br>The pass changes behind you.</div>
+  </header>
+  <main>
+    <section class="card">
+      <div id="progress" aria-label="Pass progress"></div>
+      <div id="mapwrap">
+        <pre id="map" aria-label="ASCII map"></pre>
+        <div id="overlay"><div class="box">
+          <h2 id="ov-title"></h2><p id="ov-text"></p>
+          <p class="stats" id="ov-stats"></p>
+          <p><b>R</b> new seed &nbsp;·&nbsp; <b>Enter</b> retry this seed</p>
+        </div></div>
+      </div>
+      <div id="banner"></div>
+      <div id="log" aria-live="polite"></div>
+    </section>
+    <aside class="card panel">
+      <h2>Expedition Panel</h2>
+      <div class="kv"><span>Seed</span><b id="p-seed"></b></div>
+      <div class="kv"><span>Region</span><b id="p-region"></b></div>
+      <div class="kv"><span>Journey</span><b id="p-phase"></b></div>
+      <div class="kv"><span>Health</span><b id="p-hp"></b></div>
+      <div class="hpbar"><div class="hpfill" id="p-hpfill"></div></div>
+      <div class="quest" id="p-quest"></div>
+      <div class="clue" id="p-clue"></div>
+      <h2>Gear Carried</h2>
+      <div class="gear" id="p-gear"></div>
+      <div class="kv" style="margin-top:6px"><span>Supplies</span><b id="p-supplies"></b></div>
+      <div id="encounter"></div>
+      <div class="legend" id="p-legend"></div>
+      <div class="controls" id="p-controls">
+        Move/attack <b>←↑↓→</b> <b>WASD</b> <b>HJKL</b> · wait <b>.</b> · potion <b>P</b><br>
+        Encounter choices <b>1</b> strike <b>2</b> gear <b>3</b> bait <b>4</b> retreat · new seed <b>R</b>
+      </div>
+      <div class="credits">Credits: original ASCII art &amp; code, drawn in text — no external assets, fonts, or libraries.</div>
+    </aside>
+  </main>
+</div>
+<script>
+"use strict";
+/* ================= RNG (seeded, deterministic) ================= */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const params=new URLSearchParams(location.search);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const key=(x,y)=>x+","+y;
+
+/* ================= DATA: regions, gear gates, beasts ================= */
+const W=46,H=21;
+const REGIONS=[
+  {name:"Trailhead Pines",  change:"flood"},
+  {name:"Scree Steps",      change:"avalanche"},
+  {name:"Rope-Bridge Gorge",change:"flood",   gate:{gear:"rope",    glyph:"=",cls:"c-hazard",label:"chasm"}},
+  {name:"The Icefall",      change:"avalanche",gate:{gear:"crampons",glyph:"~",cls:"c-ice",   label:"sheet ice"}},
+  {name:"Dark Couloir",     change:"beasts"},
+  {name:"Wind Shelf",       change:"avalanche",gate:{gear:"torch",   glyph:":",cls:"c-dark",  label:"pitch-dark gully"}},
+  {name:"Flooded Tarn",     change:"flood",   gate:{gear:"rope",    glyph:"≈",cls:"c-flood", label:"deep floodwater"}},
+  {name:"Beast Hollow",     change:"beasts",  gate:{gear:"crampons",glyph:"~",cls:"c-ice",   label:"black ice"}},
+  {name:"Summit Shrine",    change:"avalanche",gate:{gear:"torch",   glyph:":",cls:"c-dark",  label:"lightless stair"}},
+];
+const GEAR={
+  rope:    {glyph:"o",name:"Rope coil",  region:2,use:"snare",  desc:"cross chasm/flood · snare"},
+  crampons:{glyph:"x",name:"Crampons",   region:3,use:"kick",   desc:"cross ice · spiked kick"},
+  torch:   {glyph:"!",name:"Torch",      region:5,use:"flare",  desc:"cross dark · flare blind"},
+};
+const BEASTS=[
+  {glyph:"r",name:"Cave Rat",   hp:5, dmg:2,from:1},
+  {glyph:"w",name:"Ridge Wolf", hp:9, dmg:3,from:2},
+  {glyph:"L",name:"Snow Lynx",  hp:11,dmg:4,from:4},
+  {glyph:"W",name:"Pass Wraith",hp:13,dmg:5,from:6},
+];
+const QUESTS=[
+  {id:"relic", title:"Recover the Sun Relic", verb:"take the relic (&)"},
+  {id:"curse", title:"Break the Summit Curse",verb:"shatter the curse-stone (*)"},
+  {id:"beast", title:"Drive Out the Beast",   verb:"slay the great beast (B)"},
+];
+
+/* ================= STATE ================= */
+let S=null;
+function newRun(seed){
+  const rng=mulberry32(seed);
+  const quest=QUESTS[Math.floor(rng()*3)];
+  const target=8+Math.floor(rng()*2);           // region 8 or 9
+  S={seed,rng,quest,target,phase:"outbound",questDone:false,over:null,
+     region:1,regions:{},px:2,py:10,hp:30,maxhp:30,turns:0,kills:0,
+     gear:{rope:false,crampons:false,torch:false},
+     bait:1,potions:2,rations:2,flareCd:0,log:[],banner:""};
+  enterRegion(1,"west");
+  log("The mountain calls. Cross nine regions, settle the quest, and come home.");
+  log("Clue in hand, pack on back. East is the way: follow >.");
+}
+function clueText(){
+  const t=REGIONS[S.target-1].name;
+  if(S.questDone) return "Quest settled. The pass has changed behind you — get home to H in Region 1.";
+  const what={relic:"The Sun Relic (&) glints",curse:"The curse-stone (*) hums",beast:"The great beast (B) dens"}[S.quest.id];
+  return "TRUE CLUE: "+what+" in Region "+S.target+", "+t+", far east past the Flooded Tarn. Gear on the way opens each gate.";
+}
+
+/* ================= REGION GENERATION ================= */
+function genRegion(n){
+  const rng=mulberry32(S.seed*97+n*131);
+  const tiles=[],pathY=[];
+  for(let y=0;y<H;y++){tiles.push(new Array(W).fill("."));}
+  for(let x=0;x<W;x++){tiles[0][x]="#";tiles[H-1][x]="#";}
+  for(let y=0;y<H;y++){tiles[y][0]="#";tiles[y][W-1]="#";}
+  // winding west-east trail, always walkable
+  let y=6+Math.floor(rng()*9);
+  for(let x=1;x<W-1;x++){
+    pathY[x]=y; tiles[y][x]=",";
+    if(rng()<0.34) y=clamp(y+(rng()<0.5?-1:1),2,H-3);
+    tiles[y][x]=",";
+  }
+  pathY[1]=pathY[2]; pathY[W-2]=pathY[W-3];
+  // scenery off-trail: pines, rock, snow
+  for(let yy=1;yy<H-1;yy++)for(let x=1;x<W-1;x++){
+    if(tiles[yy][x]!==".")continue;
+    const r=rng();
+    tiles[yy][x]=r<0.16?"T":r<0.27?"^":r<0.34?"#":".";
+  }
+  tiles[pathY[1]][2]=","; tiles[pathY[W-2]][W-3]=","; // exit approaches always walkable
+  const reg={n,tiles,pathY,enemies:[],items:[],changed:false,objective:null};
+  // gear gate: a hazard band across the trail at x=31
+  const gate=REGIONS[n-1].gate;
+  if(gate){
+    for(let yy=1;yy<H-1;yy++) tiles[yy][31]= yy===pathY[31]?gate.glyph:"#";
+    tiles[pathY[31]][30]=","; tiles[pathY[31]][32]=","; // gate approach always walkable
+    reg.gateX=31;
+  }
+  // gear pickup in its home region, east of any gate there
+  for(const id in GEAR) if(GEAR[id].region===n)
+    reg.items.push({x:36,y:pathY[36],kind:"gear",id,glyph:GEAR[id].glyph});
+  // supplies along the trail
+  const kinds=[["bait","%"],["potion","+"],["ration",";"],["bait","%"]];
+  for(let i=0;i<2;i++){
+    const x=6+Math.floor(rng()*34),k=kinds[Math.floor(rng()*kinds.length)];
+    if(x!==31) reg.items.push({x,y:pathY[x],kind:k[0],glyph:k[1]});
+  }
+  // ordinary beasts, scaled by region
+  const count=n===1?1:2+Math.floor(rng()*2);
+  for(let i=0;i<count;i++) spawnBeast(reg,rng,10+Math.floor(rng()*30));
+  // quest objective in the target region
+  if(n===S.target){
+    const ox=40,oy=pathY[40];
+    if(S.quest.id==="beast"){
+      reg.enemies.push({x:ox,y:oy,glyph:"B",name:"Great Beast of the Pass",hp:26,dmg:6,boss:true,stun:0,distract:0,root:0});
+    }else{
+      reg.objective={x:ox,y:oy,glyph:S.quest.id==="relic"?"&":"*"};
+    }
+  }
+  return reg;
+}
+function spawnBeast(reg,rng,x){
+  const pool=BEASTS.filter(b=>b.from<=reg.n);
+  const b=pool[Math.floor(rng()*pool.length)];
+  const y=clamp(reg.pathY[clamp(x,1,W-2)]+(rng()<0.5?-2:2),1,H-2);
+  reg.enemies.push({x:clamp(x,3,W-3),y,glyph:b.glyph,name:b.name,
+    hp:b.hp+reg.n,dmg:b.dmg+(reg.n>6?1:0),stun:0,distract:0,root:0});
+}
+function cur(){return S.regions[S.region];}
+function enterRegion(n,side){
+  S.region=n;
+  if(!S.regions[n]) S.regions[n]=genRegion(n);
+  const reg=cur();
+  if(side==="west"){S.px=2;S.py=reg.pathY[2];}
+  else{S.px=W-3;S.py=reg.pathY[W-3];}
+  if(S.phase==="return"&&!reg.changed) applyChange(reg);
+  S.banner="Region "+n+" of 9 — "+REGIONS[n-1].name+
+    (S.phase==="return"?" · RETURN JOURNEY: the pass has changed":"");
+}
+function applyChange(reg){
+  reg.changed=true;
+  const rng=mulberry32(S.seed*57+reg.n*911);
+  const kind=REGIONS[reg.n-1].change;
+  if(kind==="avalanche"){
+    for(let i=0;i<7;i++){const x=5+Math.floor(rng()*36);
+      if(x!==31&&Math.abs(x-S.px)>2) reg.tiles[clamp(reg.pathY[x]+(rng()<0.5?-1:1),1,H-2)][x]="X";}
+    log("AVALANCHE! Rubble (X) has buried parts of the trail in "+REGIONS[reg.n-1].name+".");
+  }else if(kind==="flood"){
+    for(let i=0;i<9;i++){const x=4+Math.floor(rng()*38);
+      if(x!==31&&Math.abs(x-S.px)>2) reg.tiles[reg.pathY[x]][x]="≈";}
+    log("FLOOD! Meltwater (≈) drowns the trail in "+REGIONS[reg.n-1].name+" — wading costs health.");
+  }else{
+    spawnBeast(reg,rng,S.px+8); spawnBeast(reg,rng,S.px-8);
+    log("NEW BEASTS have moved into "+REGIONS[reg.n-1].name+" behind you!");
+  }
+}
+
+/* ================= HELPERS ================= */
+function log(m){S.log.unshift(m);S.log=S.log.slice(0,4);}
+function enemyAt(x,y){return cur().enemies.find(e=>e.x===x&&e.y===y);}
+function nearestEnemy(maxD){
+  let best=null,bd=1e9;
+  for(const e of cur().enemies){const d=Math.abs(e.x-S.px)+Math.abs(e.y-S.py);
+    if(d<bd){bd=d;best=e;}}
+  return bd<=maxD?best:null;
+}
+function passable(x,y){
+  if(x<1||y<1||x>=W-1||y>=H-1)return false;
+  const t=cur().tiles[y][x];
+  return t!=="#"&&t!=="T"&&t!=="^"&&t!=="X";
+}
+function hurt(dmg,why){
+  S.hp-=dmg; log(why+" (-"+dmg+" HP)");
+  if(S.hp<=0){S.hp=0;S.over="dead";}
+}
+
+/* ================= ACTIONS ================= */
+function move(dx,dy){
+  if(S.over)return;
+  const nx=S.px+dx,ny=S.py+dy,reg=cur();
+  const foe=enemyAt(nx,ny);
+  if(foe){strike(foe);endTurn();return;}
+  // exits
+  if(nx===W-2&&ny===reg.pathY[W-2]&&S.region<9){enterRegion(S.region+1,"west");log("East, into Region "+S.region+": "+REGIONS[S.region-1].name+".");endTurn(true);return;}
+  if(nx===1&&S.region>1&&ny===reg.pathY[1]){enterRegion(S.region-1,"east");log("West, back into Region "+S.region+": "+REGIONS[S.region-1].name+".");endTurn(true);return;}
+  if(S.region===1&&nx===1&&ny===reg.pathY[1]){
+    if(S.questDone){S.over="won";log("Home. The mountain lets you go.");}
+    else log("Home (H) — but the quest is not settled. The mountain still calls east.");
+    render();return;
+  }
+  if(!passable(nx,ny)){log("Blocked by "+({ "#":"rock","T":"pine","^":"crag","X":"avalanche rubble"}[reg.tiles[ny]&&reg.tiles[ny][nx]]||"the mountain")+".");render();return;}
+  // gear gate
+  const gate=REGIONS[S.region-1].gate;
+  if(gate&&nx===reg.gateX&&ny===reg.pathY[reg.gateX]){
+    if(!S.gear[gate.gear]){
+      log("The "+gate.label+" stops you cold. You need the "+GEAR[gate.gear].name+" — found earlier on the trail.");
+      render();return;
+    }
+    log("Your "+GEAR[gate.gear].name.toLowerCase()+" gets you across the "+gate.label+".");
+  }
+  S.px=nx;S.py=ny;
+  const t=reg.tiles[ny][nx];
+  if(t==="≈"&&S.phase==="return") hurt(1,"Wading floodwater numbs your legs");
+  pickUp(); checkObjective();
+  endTurn();
+}
+function pickUp(){
+  const reg=cur(),i=reg.items.findIndex(it=>it.x===S.px&&it.y===S.py);
+  if(i<0)return;
+  const it=reg.items.splice(i,1)[0];
+  if(it.kind==="gear"){S.gear[it.id]=true;
+    log("GEAR FOUND: "+GEAR[it.id].name+" ("+it.glyph+") — "+GEAR[it.id].desc+".");}
+  else if(it.kind==="bait"){S.bait++;log("Picked up bait (%). Throw it (3) to draw a beast off.");}
+  else if(it.kind==="potion"){S.potions++;log("Picked up a potion (+). Drink with P.");}
+  else{S.rations++;log("Picked up a ration (;). Retreat dashes (4) burn one.");}
+}
+function checkObjective(){
+  const reg=cur();
+  if(!reg.objective||S.questDone)return;
+  if(reg.objective.x===S.px&&reg.objective.y===S.py){
+    if(S.quest.id==="relic"){reg.objective=null;completeQuest("You lift the Sun Relic (&). It is warm as noon.");}
+    else{reg.objective=null;completeQuest("You shatter the curse-stone (*). The wind drops, listening.");}
+  }
+}
+function completeQuest(msg){
+  S.questDone=true;S.phase="return";
+  log(msg);
+  log("QUEST SETTLED — now get home. But the pass has CHANGED behind you…");
+  S.banner="QUEST SETTLED — RETURN HOME · the pass has changed";
+}
+function strike(foe){
+  const dmg=4+Math.floor(S.rng()*4);
+  foe.hp-=dmg;
+  log("You strike the "+foe.name+" for "+dmg+".");
+  if(foe.hp<=0) kill(foe);
+}
+function kill(foe){
+  const reg=cur();reg.enemies.splice(reg.enemies.indexOf(foe),1);S.kills++;
+  log("The "+foe.name+" falls. The trail is yours — for now.");
+  if(foe.boss) completeQuest("The Great Beast breaks and flees the pass for good.");
+}
+function gearTactic(){
+  const foe=nearestEnemy(3); if(!foe){log("No beast close enough for a gear tactic.");render();return;}
+  if(S.gear.torch&&S.flareCd<=0){
+    let n=0;for(const e of cur().enemies)if(Math.abs(e.x-S.px)+Math.abs(e.y-S.py)<=2){e.stun=2;n++;}
+    S.flareCd=6;log("TORCH FLARE! "+n+" beast(s) blinded for 2 turns. Strike or slip past now.");
+  }else if(S.gear.crampons&&Math.abs(foe.x-S.px)+Math.abs(foe.y-S.py)<=1){
+    foe.hp-=3;const dx=Math.sign(foe.x-S.px),dy=Math.sign(foe.y-S.py);
+    if(passable(foe.x+dx,foe.y+dy)&&!enemyAt(foe.x+dx,foe.y+dy)){foe.x+=dx;foe.y+=dy;}
+    log("CRAMPON KICK! Spikes rake the "+foe.name+" (-3 HP) and knock it back a step.");
+    if(foe.hp<=0)kill(foe);
+  }else if(S.gear.rope){
+    foe.root=3;log("ROPE SNARE! Your coil loops the "+foe.name+"'s legs — rooted for 3 turns.");
+  }else{log("No gear tactic yet — find rope, crampons, or a torch.");render();return;}
+  endTurn();
+}
+function gearTacticName(){
+  if(S.gear.torch&&S.flareCd<=0)return "Torch flare — blind every beast within 2 tiles for 2 turns";
+  if(S.gear.crampons)return "Crampon kick — 3 damage and knock the beast back";
+  if(S.gear.rope)return "Rope snare — root the beast for 3 turns";
+  return "Gear tactic — no gear yet (find rope / crampons / torch)";
+}
+function throwBait(){
+  const foe=nearestEnemy(4); if(!foe){log("No beast near enough to bait.");render();return;}
+  if(S.bait<=0){log("No bait left (%).");render();return;}
+  S.bait--;foe.distract=3;
+  log("You throw bait (%). The "+foe.name+" turns aside to feed — 3 free turns.");
+  endTurn();
+}
+function retreat(){
+  const foe=nearestEnemy(4); if(!foe){log("Nothing to retreat from.");render();return;}
+  if(S.rations>0){S.rations--;}else hurt(2,"A starving dash tears at you");
+  let dx=Math.sign(S.px-foe.x),dy=Math.sign(S.py-foe.y);
+  if(dx===0&&dy===0)dx=-1;
+  let moved=0;
+  for(let i=0;i<3;i++){
+    const nx=S.px+dx,ny=S.py+dy;
+    if(passable(nx,ny)&&!enemyAt(nx,ny)){S.px=nx;S.py=ny;moved++;}
+    else if(passable(S.px+dx,S.py)&&!enemyAt(S.px+dx,S.py)){S.px+=dx;moved++;}
+    else if(passable(S.px,S.py+dy)&&!enemyAt(S.px,S.py+dy)){S.py+=dy;moved++;}
+    else break;
+  }
+  log("RETREAT DASH! You break "+moved+" tile(s) away from the "+foe.name+
+      (moved<3?" — the mountain crowds your escape route.":", buying room to think."));
+  pickUp();endTurn();
+}
+function drinkPotion(){
+  if(S.potions<=0){log("No potions left (+).");render();return;}
+  if(S.hp>=S.maxhp){log("Already at full health.");render();return;}
+  S.potions--;
+  const healed=Math.min(12,S.maxhp-S.hp);S.hp+=healed;
+  log("You drink a potion (+): +"+healed+" HP.");
+  endTurn();
+}
+function endTurn(skipBeasts){
+  S.turns++;
+  if(S.flareCd>0)S.flareCd--;
+  if(!skipBeasts&&!S.over) beastTurn();
+  render();
+}
+function beastTurn(){
+  for(const e of cur().enemies.slice()){
+    if(S.over)return;
+    if(e.stun>0){e.stun--;continue;}
+    if(e.root>0){e.root--;continue;}
+    const d=Math.abs(e.x-S.px)+Math.abs(e.y-S.py);
+    if(e.distract>0){e.distract--;
+      const nx=e.x+Math.sign(e.x-S.px),ny=e.y;
+      if(passable(nx,ny)&&!enemyAt(nx,ny))e.x=nx;
+      continue;}
+    if(d===1){hurt(e.dmg,"The "+e.name+" mauls you");continue;}
+    if(d<=8){
+      const dx=Math.sign(S.px-e.x),dy=Math.sign(S.py-e.y);
+      const tries=Math.abs(S.px-e.x)>Math.abs(S.py-e.y)?[[dx,0],[0,dy]]:[[0,dy],[dx,0]];
+      for(const[mx,my]of tries){
+        const nx=e.x+mx,ny=e.y+my;
+        if(passable(nx,ny)&&!enemyAt(nx,ny)&&!(nx===S.px&&ny===S.py)){e.x=nx;e.y=ny;break;}
+      }
+    }
+  }
+}
+
+/* ================= RENDER ================= */
+const $=id=>document.getElementById(id);
+function esc(c){return c==="&"?"&amp;":c==="<"?"&lt;":c===">"?"&gt;":c;}
+function tileClass(t){
+  return {"#":"c-wall","T":"c-tree","^":"c-wall",",":"c-path",".":"c-floor",
+    "=":"c-hazard","~":"c-ice",":":"c-dark","≈":"c-flood","X":"c-rubble"}[t]||"c-floor";
+}
+function render(){
+  const reg=cur();
+  // progress strip 1..9
+  let prog="";
+  for(let i=1;i<=9;i++){
+    const cls=i===S.region?"cur":(i===S.target&&!S.questDone?"goal":(S.phase==="return"&&i>S.region?"done":""));
+    prog+=(i>1?" ─ ":"")+'<span class="'+cls+'">'+i+(i===S.target&&!S.questDone?"★":"")+"</span>";
+  }
+  $("progress").innerHTML="PASS&nbsp; "+prog+" &nbsp;·&nbsp; "+(S.phase==="return"?"◀ HOME":"QUEST ▶");
+  // map
+  const itemAt={},foeAt={};
+  for(const it of reg.items)itemAt[key(it.x,it.y)]=it;
+  for(const e of reg.enemies)foeAt[key(e.x,e.y)]=e;
+  let html="";
+  for(let y=0;y<H;y++){
+    for(let x=0;x<W;x++){
+      let glyph=reg.tiles[y][x],cls=tileClass(glyph);
+      if(S.region<9&&x===W-2&&y===reg.pathY[W-2]){glyph=">";cls="c-exit";}
+      if(S.region>1&&x===1&&y===reg.pathY[1]){glyph="<";cls="c-exit";}
+      if(S.region===1&&x===1&&y===reg.pathY[1]){glyph="H";cls="c-home";}
+      const it=itemAt[key(x,y)];
+      if(it){glyph=it.glyph;cls=it.kind==="gear"?"c-gear":"c-item";}
+      if(reg.objective&&reg.objective.x===x&&reg.objective.y===y){glyph=reg.objective.glyph;cls="c-quest";}
+      const foe=foeAt[key(x,y)];
+      if(foe){glyph=foe.glyph;cls=foe.boss?"c-beast":"c-enemy";}
+      if(x===S.px&&y===S.py){glyph="@";cls="c-player";}
+      html+='<span class="'+cls+'">'+esc(glyph)+"</span>";
+    }
+    html+="\n";
+  }
+  $("map").innerHTML=html;
+  // panel
+  $("p-seed").textContent="#"+S.seed;
+  $("p-region").textContent=S.region+" of 9 — "+REGIONS[S.region-1].name;
+  $("p-phase").textContent=S.questDone?"RETURN HOME ◀":"OUTBOUND ▶ quest";
+  $("p-hp").textContent=S.hp+" / "+S.maxhp;
+  $("p-hpfill").style.width=(100*S.hp/S.maxhp)+"%";
+  $("p-hpfill").style.background=S.hp<=8?"#ef4444":"linear-gradient(90deg,#22c55e,#a3e635)";
+  $("p-quest").textContent="QUEST: "+S.quest.title+(S.questDone?" ✓ SETTLED":" — "+S.quest.verb);
+  $("p-clue").textContent=clueText();
+  $("p-gear").innerHTML=Object.keys(GEAR).map(id=>{
+    const g=GEAR[id];
+    return S.gear[id]
+      ?'<div class="have">✓ '+g.glyph+" "+g.name+" — "+g.desc+"</div>"
+      :'<div class="miss">· '+g.glyph+" "+g.name+" — not yet (Region "+g.region+")</div>";
+  }).join("");
+  $("p-supplies").textContent="bait % ×"+S.bait+" · potion + ×"+S.potions+" · ration ; ×"+S.rations;
+  // encounter choice box — the tactical heart of an ordinary fight
+  const foe=nearestEnemy(3),enc=$("encounter");
+  if(foe&&!S.over){
+    enc.style.display="block";
+    enc.innerHTML="<h3>⚔ ENCOUNTER: "+foe.name+" ("+foe.glyph+") · HP "+foe.hp+" · hits for "+foe.dmg+"</h3><ol>"+
+      '<li><b class="key">1</b> Strike — 4–7 damage, it mauls back</li>'+
+      '<li><b class="key">2</b> '+gearTacticName()+"</li>"+
+      '<li><b class="key">3</b> Throw bait (%) ×'+S.bait+" — it feeds 3 turns, you slip past</li>"+
+      '<li><b class="key">4</b> Retreat dash — 3 tiles away, burns 1 ration (×'+S.rations+")</li></ol>";
+  }else enc.style.display="none";
+  $("p-legend").style.display=(foe&&!S.over)?"none":"block";
+  $("p-controls").style.display=(foe&&!S.over)?"none":"block";
+  $("p-legend").textContent="@ you · > east · < west · H home · o rope · x crampons · ! torch · % bait · + potion · ; ration · = chasm · ~ ice · : dark gully · ≈ flood · X rubble · T pine · ^ crag";
+  const banner=$("banner");
+  if(S.banner){banner.style.display="block";banner.textContent=S.banner;}
+  else banner.style.display="none";
+  $("log").innerHTML=S.log.map(m=>"<div>"+esc(m)+"</div>").join("");
+  // end overlay
+  const ov=$("overlay");
+  if(S.over){
+    ov.style.display="flex";
+    $("ov-title").textContent=S.over==="won"?"🏔 YOU CAME HOME":"💀 THE MOUNTAIN KEEPS YOU";
+    $("ov-text").textContent=S.over==="won"
+      ?"Quest settled: "+S.quest.title.toLowerCase()+", and you crossed the changed pass back to the trailhead. Run complete."
+      :"Death ends the run in Region "+S.region+", "+REGIONS[S.region-1].name+". The quest — "+S.quest.title.toLowerCase()+" — goes unsettled.";
+    $("ov-stats").innerHTML="seed #"+S.seed+" · turns "+S.turns+" · beasts felled "+S.kills+
+      "<br>gear: "+Object.keys(GEAR).filter(id=>S.gear[id]).map(id=>GEAR[id].name).join(", ")+
+      "<br>health "+S.hp+"/"+S.maxhp+" · bait ×"+S.bait+" · potions ×"+S.potions;
+  }else ov.style.display="none";
+}
+
+/* ================= INPUT ================= */
+const DIRS={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],
+  w:[0,-1],s:[0,1],a:[-1,0],d:[1,0],k:[0,-1],j:[0,1],h:[-1,0],l:[1,0],
+  y:[-1,-1],u:[1,-1],b:[-1,1],n:[1,1]};
+document.addEventListener("keydown",ev=>{
+  const k=ev.key.length===1?ev.key.toLowerCase():ev.key;
+  if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(ev.key))ev.preventDefault();
+  if(k==="r"){newRun(1+Math.floor(Math.random()*99999));render();return;}
+  if(S.over){if(k==="Enter"){newRun(S.seed);render();}return;}
+  if(DIRS[k]){move(DIRS[k][0],DIRS[k][1]);return;}
+  if(k==="1"){const f=nearestEnemy(1);if(f){strike(f);endTurn();}else{log("No beast in reach — close in, or choose 2 / 3 / 4.");render();}}
+  else if(k==="2")gearTactic();
+  else if(k==="3")throwBait();
+  else if(k==="4")retreat();
+  else if(k==="p")drinkPotion();
+  else if(k==="."||k===" "){log("You wait, watching the pass.");endTurn();}
+});
+
+/* ================= SCREENSHOT STATES (real game states) ================= */
+function giveAllGear(){S.gear.rope=S.gear.crampons=S.gear.torch=true;}
+function shotSetup(name){
+  if(name==="start"){
+    S.px=8;S.py=cur().pathY[8];
+    log("Region 1 of 9. The clue is true; the gear is out there. East, then home again.");
+  }else if(name==="encounter"){
+    giveAllGear();enterRegion(6,"west");
+    const reg=cur();reg.enemies.length=0;
+    S.px=20;S.py=reg.pathY[20];S.hp=22;S.bait=2;S.rations=2;S.potions=1;S.turns=64;
+    reg.enemies.push({x:21,y:S.py,glyph:"w",name:"Ridge Wolf",hp:9,dmg:3,stun:0,distract:0,root:0});
+    reg.enemies.push({x:23,y:clamp(S.py-2,1,H-2),glyph:"L",name:"Snow Lynx",hp:12,dmg:4,stun:0,distract:0,root:0});
+    S.banner="Region 6 of 9 — Wind Shelf · an ordinary encounter, four real choices";
+    S.log=["A Ridge Wolf cuts the trail, a Snow Lynx circling behind it.",
+           "Strike, flare, bait, or dash — your gear decides which is cheap.",
+           "The dark gully ahead needs your torch (!)."];
+  }else if(name==="return"){
+    giveAllGear();S.questDone=true;S.phase="return";S.turns=148;S.kills=5;S.hp=19;
+    enterRegion(4,"east");
+    const reg=cur();S.px=26;S.py=reg.pathY[26];reg.enemies=reg.enemies.filter(e=>Math.abs(e.x-S.px)+Math.abs(e.y-S.py)>4);reg.enemies.push({x:19,y:reg.pathY[19],glyph:"L",name:"Snow Lynx",hp:15,dmg:4,stun:0,distract:0,root:0});
+    S.banner="RETURN JOURNEY — Region 4 of 9, The Icefall: AVALANCHE has changed the pass";
+    S.log=["AVALANCHE! Rubble (X) buries the trail you crossed this morning.",
+           "Quest settled — home is west, through a pass that is not the one you climbed.",
+           "New beasts hunt the changed trail. Crampons (x) still bite the ice (~)."];
+  }else if(name==="end"){
+    giveAllGear();S.questDone=true;S.phase="return";S.turns=203;S.kills=7;S.hp=14;
+    enterRegion(1,"east");S.px=3;S.py=cur().pathY[3];S.over="won";
+    S.banner="RUN COMPLETE — quest settled, changed pass crossed, home again";
+    S.log=["Home. The mountain lets you go."];
+  }
+}
+const seedParam=parseInt(params.get("seed"),10);
+newRun(Number.isFinite(seedParam)&&seedParam>0?seedParam:1+Math.floor(Math.random()*99999));
+const shot=params.get("shot");
+if(shot)shotSetup(shot);
+render();
+</script>
+</body>
+</html>
